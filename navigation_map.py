@@ -38,6 +38,12 @@ class FloorMap:
                    scale=(.014,.003) if door.orientation=='x' else (.003,.014),color=color.white)
         x,y=self.project(37,6.7)
         Text(parent=self.root,text='LIFT',position=(x,y,-.02),scale=.42,origin=(0,0))
+        for wx, direction in ((-47,1),(43,-1)):
+            x,y=self.project(wx,0)
+            Entity(parent=self.root,model='quad',position=(x,y,-.025),
+                   scale=(.004,.028),color=color.rgb32(70,190,110))
+            Text(parent=self.root,text='EXIT',position=(x+direction*.025,y+.025,-.03),
+                 origin=(0,0),scale=.40,color=color.rgb32(110,220,150))
         self.marker=Entity(parent=self.root,model='quad',
                            scale=(.012,.012),color=color.yellow,z=-.05)
         Entity(parent=self.marker,model='quad',position=(0,.8,-.01),scale=(.28,1.2),color=color.yellow)

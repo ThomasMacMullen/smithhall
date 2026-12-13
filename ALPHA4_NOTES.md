@@ -1,0 +1,1 @@
+Copy building.py, furniture.py and main.py over approved Alpha 3 Hotfix 1. Retain all 14 textures and navigation_map.py. Added fixture rails and diffusers, chair legs, desk trim, static clocks, extinguisher details and simulated bin openings. No new colliders or dynamic lights. Runtime testing pending.

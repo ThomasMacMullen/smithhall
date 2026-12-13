@@ -1,25 +1,29 @@
 """Reusable low-poly furnishings, with clear entry aisles."""
 from ursina import color
 
-def furnish(block, finish):
+def furnish(block, finish, wall_clock):
     wood=color.rgb32(145,115,85)
     steel=color.rgb32(75,85,90)
     beige=color.rgb32(205,195,172)
     blue=color.rgb32(55,78,100)
     def desk(x,z,w=1.6):
         finish(block((x,.76,z),(w,.12,.8),wood),'desk_laminate')
+        block((x,.705,z),(w-.02,.045,.78),steel,collider=None)
         for dx in (-w/2+.12,w/2-.12):
-            block((x+dx,.35,z),(.12,.7,.65),steel)
+            finish(block((x+dx,.35,z),(.12,.7,.65),steel), 'painted_metal')
     def chair(x,z):
-        block((x,.42,z),(.55,.14,.55),blue)
-        block((x,.75,z+.25),(.55,.65,.10),blue)
-        block((x,.2,z),(.12,.4,.12),steel)
+        finish(block((x,.42,z),(.55,.14,.55),blue), 'fabric_blue')
+        finish(block((x,.75,z+.25),(.55,.65,.10),blue), 'fabric_blue')
+        finish(block((x,.2,z),(.12,.4,.12),steel), 'painted_metal')
+        for dx in (-.20,.20):
+            for dz in (-.20,.20):
+                block((x+dx,.18,z+dz),(.045,.36,.045),steel,collider=None)
     def computer(x,z):
-        block((x,.99,z-.17),(.46,.35,.38),beige)
+        finish(block((x,.99,z-.17),(.46,.35,.38),beige), 'plastic_dark')
         block((x,1.02,z+.035),(.37,.25,.025),color.rgb32(28,48,43),collider=None)
         block((x+.16,.86,z+.04),(.025,.018,.008),color.rgb32(90,160,85),collider=None)
         block((x,.85,z+.24),(.44,.04,.16),beige,collider=None)
-        block((x+.58,1.04,z-.15),(.20,.46,.38),beige)
+        finish(block((x+.58,1.04,z-.15),(.20,.46,.38),beige), 'plastic_dark')
     def shelf(x,z):
         for y in (.15,.7,1.25,1.8):
             block((x,y,z),(1.5,.10,.42),wood)
@@ -57,12 +61,12 @@ def furnish(block, finish):
     block((35,.864,-9.1),(.22,.012,.30),color.rgb32(235,230,210),collider=None)
     for dz in (-.08,0,.08):
         block((35,.872,-9.1+dz),(.15,.004,.012),steel,collider=None)
-    block((38.5,2.65,-15.8),(.48,.48,.08),beige,collider=None)
-    block((38.5,2.73,-15.74),(.025,.16,.015),steel,collider=None)
-    block((38.56,2.65,-15.74),(.12,.025,.015),steel,collider=None)
+    wall_clock(38.5,2.65,-15.72,180)
     # Waiting bench and waste bins against uninterrupted hallway walls.
     block((-40,.45,-1.65),(2.1,.16,.65),wood)
     for x in (-40.8,-39.2):
         block((x,.22,-1.65),(.12,.44,.5),steel)
     for x,z in ((-17,2.35),(27,-2.35)):
-        block((x,.42,z),(.48,.84,.48),steel)
+        finish(block((x,.42,z),(.48,.84,.48),steel), 'plastic_dark')
+        block((x,.85,z),(.50,.035,.50),steel,collider=None)
+        block((x,.872,z),(.33,.012,.33),color.rgb32(20,24,26),collider=None)

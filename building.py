@@ -1,9 +1,10 @@
-"""First Floor: Smith Hall v0.11.
+"""First Floor: Smith Hall v0.11.1.
 
 Approximate navigable interpretation of the supplied first-floor plan.
 X increases east; Z increases north. Measurements are game units.
 """
 from ursina import Entity, Text, color, load_texture
+from math import sin, cos, pi
 from furniture import furnish
 from floorplan import NORTH_ROOMS, NORTH_BOUNDS, SOUTH_ROOMS, SOUTH_BOUNDS
 
@@ -18,19 +19,32 @@ CEILING = color.rgb32(210, 207, 195)
 DOOR_BROWN = color.rgb32(135, 88, 53)
 
 # All textures are bundled locally. No external downloads or network access.
-TEXTURES = {
-    name: load_texture('textures/' + name + '.png')
-    for name in ('paint_wall', 'carpet_blue', 'tile_floor', 'ceiling_tile',
-                 'wood_laminate', 'desk_laminate', 'metal', 'whiteboard')
-}
+TEXTURE_NAMES = ('paint_wall', 'carpet_blue', 'tile_floor', 'ceiling_tile',
+                 'wood_laminate', 'desk_laminate', 'metal', 'whiteboard',
+                 'fabric_blue', 'rubber_baseboard', 'painted_metal', 'plastic_dark',
+                 'painted_red', 'glass')
+TEXTURES = {}
+FALLBACKS = {'rubber_baseboard': (49,57,63), 'glass': (94,133,151),
+             'fabric_blue': (54,76,94), 'painted_metal': (75,85,90),
+             'plastic_dark': (45,55,60), 'painted_red': (175,35,30)}
 
 def finish_surface(entity, texture_name, tile=(1, 1)):
-    entity.texture = TEXTURES[texture_name]
-    entity.texture_scale = tile
-    # Use a neutral tint so original colored blocks don't darken textures.
-    entity.color = color.white
+    # Lazy loading occurs after Ursina initialization.
+    if texture_name not in TEXTURES:
+        try:
+            TEXTURES[texture_name] = load_texture('textures/' + texture_name + '.png')
+        except Exception as exc:
+            print('Texture load error:', texture_name, exc)
+            TEXTURES[texture_name] = None
+        print('Texture:', texture_name, 'loaded' if TEXTURES[texture_name] is not None else 'MISSING')
+    texture = TEXTURES[texture_name]
+    if texture is not None:
+        entity.texture = texture
+        entity.texture_scale = tile
+        entity.color = color.white
+    elif texture_name in FALLBACKS:
+        entity.color = color.rgb32(*FALLBACKS[texture_name])
     return entity
-
 
 
 def block(position, scale, tint, collider='box'):
@@ -58,14 +72,14 @@ def wall_x(x1, x2, z):
     if x2-x1 > .05:
         surface = block(((x1+x2)/2, WALL_HEIGHT/2, z),
                         (x2-x1, WALL_HEIGHT, .25), BEIGE)
-        finish_surface(surface, 'paint_wall', (max(1, (x2-x1)/3), 1.5))
+        finish_surface(surface, 'paint_wall', (max(1, (x2-x1)/2), 2.25))
 
 
 def wall_z(z1, z2, x):
     if z2-z1 > .05:
         surface = block((x, WALL_HEIGHT/2, (z1+z2)/2),
                         (.25, WALL_HEIGHT, z2-z1), BEIGE)
-        finish_surface(surface, 'paint_wall', (max(1, (z2-z1)/3), 1.5))
+        finish_surface(surface, 'paint_wall', (max(1, (z2-z1)/2), 2.25))
 
 
 def sign(room, x, z, orientation='x'):
@@ -328,6 +342,24 @@ def build_east_lobby(narrator, doors):
     # Lobby wall already separates the conference extension.
 
 
+def wall_clock(x,y,z,rotation=0):
+    """Static low-poly clock; local face points toward negative Z."""
+    anchor = Entity(position=(x,y,z),rotation_y=rotation)
+    GEOMETRY.append(anchor)
+    for radius,depth,tint in ((.29,0,color.rgb32(50,57,60)),(.255,-.035,color.rgb32(232,230,216))):
+        # Overlapping radial bars approximate a circular face using cubes.
+        for angle in range(0,180,15):
+            GEOMETRY.append(Entity(parent=anchor,model='cube',position=(0,0,depth),
+                scale=(radius*2,radius*.52,.045),rotation_z=angle,color=tint,collider=None))
+    for i in range(12):
+        a=i*pi/6
+        GEOMETRY.append(Entity(parent=anchor,model='cube',position=(.218*sin(a),.218*cos(a),-.067),
+            scale=(.012,.035,.012),rotation_z=-i*30,color=color.dark_gray,collider=None))
+    for xh,yh,length,angle in ((.055,.035,.13,-58),(-.035,.085,.18,22)):
+        GEOMETRY.append(Entity(parent=anchor,model='cube',position=(xh,yh,-.078),
+            scale=(.016,length,.012),rotation_z=angle,color=color.black,collider=None))
+
+
 def build_room_114():
     """Low-poly classroom inside the existing south-west Room 114 shell.
 
@@ -354,14 +386,17 @@ def build_room_114():
         for z in (-10.2, -7.3):
             finish_surface(block((x, .76, z), (1.75, .12, .85), desk_wood), 'desk_laminate')
             for dx in (-.69, .69):
-                block((x + dx, .36, z), (.10, .7, .10), metal)
+                finish_surface(block((x + dx, .36, z), (.10, .7, .10), metal), 'painted_metal')
+            block((x,.715,z),(1.73,.045,.83),metal,collider=None)
             # Chair placed behind each table toward the door.
-            block((x, .43, z + .83), (.73, .15, .65), chair_blue)
-            block((x, .82, z + 1.12), (.73, .84, .12), chair_blue)
+            finish_surface(block((x, .43, z + .83), (.73, .15, .65), chair_blue), 'fabric_blue')
+            finish_surface(block((x, .82, z + 1.12), (.73, .84, .12), chair_blue), 'fabric_blue')
+            for dx in (-.27,.27):
+                for dz in (-.22,.22):
+                    block((x+dx,.19,z+.83+dz),(.055,.38,.055),metal,collider=None)
 
     # Retro wall clock, mounted on the classroom's west wall.
-    block((-29.82, 2.65, -10.5), (.09, .58, .58),
-          color.rgb32(220, 218, 203), collider=None)
+    wall_clock(-29.78,2.65,-10.5,-90)
 
 
 def build_hall_atmosphere():
@@ -370,30 +405,20 @@ def build_hall_atmosphere():
     frame = color.rgb32(111, 119, 121)
     bulletin = color.rgb32(115, 84, 55)
 
-    # Ceiling underside is at y=3.5. Fixtures hang just below it.
-    for x in range(-27, 28, 7):
-        block((x, 3.43, 0), (2.7, .08, .72), frame, collider=None)
-        block((x, 3.37, 0), (2.5, .035, .56), fixture, collider=None)
-
-    # Smaller fixtures in the lobby and classroom.
-    for x, z in ((35, 1.5), (35, 4.8),
-                 (-26, -9), (-19, -9)):
-        block((x, 3.43, z), (2.4, .08, .7), frame, collider=None)
-        block((x, 3.37, z), (2.2, .035, .54), fixture, collider=None)
-
-    # Additional room fixtures use the same inexpensive static geometry.
-    for x,z in ((-9,8),(-9,12),(-23,8),(-23,12),(12,-9),(22,-9),(-7,-9),(35,-9),(35,-13),(-38,0),(32,9)):
-        block((x,3.43,z),(2.4,.08,.7),frame,collider=None)
-        block((x,3.35,z),(2.2,.035,.54),fixture,collider=None)
-
-    # Soft glow plates create the impression of illuminated fluorescent panels.
-    # No realtime shadows: the late-1990s appearance stays inexpensive to render.
-    for x in range(-27, 28, 7):
-        block((x, 3.325, 0), (2.36, .012, .48),
-              color.rgb32(255, 249, 211), collider=None)
-    for x, z in ((35, 1.5), (35, 4.8), (-26, -9), (-19, -9)):
-        block((x, 3.325, z), (2.05, .012, .46),
-              color.rgb32(255, 249, 211), collider=None)
+    # Recessed diffuser and frame rails; simulated light, no new shadow lights.
+    locations=[(x,0,2.7) for x in range(-27,28,7)]
+    locations += [(x,z,2.4) for x,z in ((35,1.5),(35,4.8),(-26,-9),(-19,-9),
+        (-9,8),(-9,12),(-23,8),(-23,12),(12,-9),(22,-9),(-7,-9),(35,-9),(35,-13),(-38,0),(32,9))]
+    for x,z,w in locations:
+        block((x,3.43,z),(w,.10,.72),frame,collider=None)
+        block((x,3.36,z),(w-.16,.045,.56),fixture,collider=None)
+        for dz in (-.27,.27):
+            block((x,3.325,z+dz),(w-.08,.045,.045),frame,collider=None)
+        for dx in (-w/2+.045,w/2-.045):
+            block((x+dx,3.325,z),(.055,.045,.56),frame,collider=None)
+        for dz in (-.13,.13):
+            block((x,3.329,z+dz),(w-.24,.012,.21),color.rgb32(249,244,218),collider=None)
+        block((x,3.322,z),(w-.18,.012,.025),color.rgb32(190,190,177),collider=None)
 
     # Bulletin board in a wall stretch between north-side doorways.
     block((-15.1, 1.85, 2.81), (2.5, 1.2, .10), bulletin,
@@ -416,10 +441,43 @@ def build_hall_atmosphere():
         face = z - (.19 if z>0 else -.19)
         for _,x in sorted(rooms,key=lambda item:item[1]):
             if x-1>cursor:
-                block(((cursor+x-1)/2,.11,face),(x-1-cursor,.22,.10),frame,collider=None)
+                finish_surface(block(((cursor+x-1)/2,.11,face),(x-1-cursor,.22,.10),color.rgb32(49,57,63),collider=None), 'rubber_baseboard').color = color.rgb32(85,90,95)
             cursor=x+1
         if x2>cursor:
-            block(((cursor+x2)/2,.11,face),(x2-cursor,.22,.10),frame,collider=None)
+            finish_surface(block(((cursor+x2)/2,.11,face),(x2-cursor,.22,.10),color.rgb32(49,57,63),collider=None), 'rubber_baseboard').color = color.rgb32(85,90,95)
+
+
+def build_entrance(wall_x, inward):
+    """Decorative double doors; existing solid exterior wall stays intact."""
+    steel = color.rgb32(145,155,160)
+    glass = color.rgb32(105,145,160)
+    white = color.rgb32(230,232,225)
+    dark = color.rgb32(45,60,65)
+    def face(depth, y, z, scale, tint, material=None):
+        item = block((wall_x+inward*depth,y,z),scale,tint,collider=None)
+        if material: finish_surface(item,material)
+        if material == 'glass':
+            item.color = color.rgb32(110,150,170)
+        elif material == 'rubber_baseboard':
+            item.color = color.rgb32(85,90,95)
+        return item
+    for z in (-1.0,1.0):
+        face(.30,1.35,z,(.12,2.7,1.85),glass,'glass')
+        for zz in (z-.9,z+.9):
+            face(.41,1.35,zz,(.14,2.7,.08),steel,'metal')
+        for y in (.08,1.15,2.65):
+            face(.42,y,z,(.14,.08,1.85),steel,'metal')
+        face(.56,1.15,z,(.12,.07,1.35),white,'metal')
+        face(.375,1.95,z-.48,(.012,.85,.07),color.rgb32(155,185,195))
+    for z in (-2.18,2.18):
+        face(.30,1.35,z,(.12,2.7,.42),glass,'glass')
+        face(.41,1.35,z+(.21 if z>0 else -.21),(.14,2.7,.07),steel,'metal')
+        face(.42,2.65,z,(.14,.08,.42),steel,'metal')
+    anchor = Entity(position=(wall_x+inward*.30,3.02,0),rotation_y=90 if inward==-1 else -90)
+    plaque = Entity(parent=anchor,model='cube',scale=(1.05,.35,.07),color=color.rgb32(25,105,57),collider=None)
+    label = Text(parent=anchor,text='EXIT',position=(0,0,-.055),scale=7,origin=(0,0),color=color.white,billboard=False)
+    GEOMETRY.extend((anchor,plaque,label))
+    face(1.35,.012,0,(2.0,.024,3.6),dark,'rubber_baseboard')
 
 
 def build_refinements():
@@ -434,23 +492,15 @@ def build_refinements():
     block((0, 1.24, 2.7), (.07, .16, .07), dark, collider=None)
     # Wall-mounted extinguishers and wayfinding plaques.
     for x in (-12, 24):
-        block((x, 1.05, -2.65), (.25, .62, .23), red, collider=None)
+        finish_surface(block((x, 1.05, -2.65), (.25, .62, .23), red, collider=None), 'painted_red')
         block((x, 1.4, -2.65), (.15, .12, .15), dark, collider=None)
+        block((x,1.46,-2.65),(.23,.045,.08),red,collider=None)
+        block((x+.15,1.21,-2.65),(.045,.34,.045),dark,collider=None)
+        block((x+.10,1.05,-2.51),(.12,.17,.012),white,collider=None)
     sign('WEST / 120', -28, 3)
     sign('EAST / 190', 26, 3)
-    # Integrated decorative entrance; existing exterior collision wall retained.
-    glass = color.rgb32(105,145,160)
-    for z in (-1.0,1.0):
-        block((42.70,1.35,z),(.12,2.7,1.85),glass,collider=None)
-        for zz in (z-.9,z+.9):
-            block((42.59,1.35,zz),(.14,2.7,.08),steel,collider=None)
-        for y in (.08,1.15,2.65):
-            block((42.58,y,z),(.14,.08,1.85),steel,collider=None)
-        block((42.47,1.15,z+(.55 if z<0 else -.55)),(.12,.07,.42),white,collider=None)
-        # Subtle reflected strips suggest glazing without exposing the sealed wall.
-        block((42.625,1.95,z-.48),(.012,.85,.07),color.rgb32(155,185,195),collider=None)
-    sign('EXIT',43,0,orientation='z')
-    block((41.65,.012,0),(2.0,.024,3.6),dark,collider=None)
+    build_entrance(43, -1)
+    build_entrance(-47, 1)
     sign('SMITH HALL', 40, 7)
     # Provisional restroom in 120B; not a claim about the original blueprint.
     for x in (-45.6, -43.1):
@@ -476,6 +526,6 @@ def build(narrator):
     build_room_114()
     build_hall_atmosphere()
     build_refinements()
-    furnish(block, finish_surface)
-    print(f'Smith Hall v0.11 built: {len(doors)} doors, {len(GEOMETRY)} static pieces')
+    furnish(block, finish_surface, wall_clock)
+    print(f'Smith Hall v0.11.1 built: {len(doors)} doors, {len(GEOMETRY)} static pieces')
     return doors
