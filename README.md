@@ -30,7 +30,7 @@ Welcome to Smith Hall. Your instructions are simple: find Room 114. What happens
 The development environment used for this project is Windows, Python 3.13.7, and Ursina 8.3.0. Other environments have not been verified. A graphical desktop and a compatible graphics driver are required.
 
 ```bash
-git clone https://github.com/thomasmacmullen-dotcom/smithhall.git
+git clone https://github.com/ThomasMacMullen/smithhall.git
 cd smithhall
 python -m venv .venv
 ```
